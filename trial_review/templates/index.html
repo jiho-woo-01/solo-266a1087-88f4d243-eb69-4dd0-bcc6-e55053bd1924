@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h1>第一步：封存称重样本</h1>
+  <p class="hint">
+    提交称重 CSV，列名 <code>block, plot, weight</code>（一行一块小区）。区组最多 60 个，
+    每组正好两块等面积小区，重量为 0～10000 的整克数；漏称的小区重量留空。
+    只要有一块漏称，整组排除；至少需要一个完整区组才能封存。
+  </p>
+  <form method="post" action="{{ url_for('seal') }}" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>
+      试验编号
+      <input type="text" name="experiment" value="{{ form_name }}" maxlength="120" required
+             placeholder="例如 2026-冬小麦-品比-A">
+    </label>
+    <label>
+      称重 CSV
+      <input type="file" name="weighing" accept=".csv,text/csv" required>
+    </label>
+    <button type="submit">核对并封存</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>已封存试验</h2>
+  {% if experiments %}
+  <table class="grid">
+    <thead>
+      <tr><th>试验编号</th><th>封存时间</th><th>区组</th><th>纳入 / 排除</th><th>平均差（克）</th><th>报告</th></tr>
+    </thead>
+    <tbody>
+      {% for item in experiments %}
+      <tr>
+        <td><a href="{{ url_for('experiment', experiment_id=item.id) }}">{{ item.name }}</a></td>
+        <td>{{ item.sealed_at }}</td>
+        <td>{{ item.block_count }}</td>
+        <td>{{ item.included_count }} / {{ item.excluded_count }}</td>
+        <td class="mono">{{ item.report_mean if item.report_total else '—' }}</td>
+        <td>
+          {% if item.report_total %}
+            已完成（命中 {{ item.report_hits }} / {{ item.report_total }}）
+          {% else %}
+            待提交分配表
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有封存的试验。</p>
+  {% endif %}
+</section>
+{% endblock %}

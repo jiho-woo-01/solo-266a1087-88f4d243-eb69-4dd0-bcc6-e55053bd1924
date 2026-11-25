@@ -1,0 +1,18 @@
+services:
+  web:
+    build:
+      context: .
+    image: trial-review:latest
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE: /data/trial_review.sqlite3
+      # Set SECRET_KEY explicitly in production so sessions survive redeploys.
+      # SECRET_KEY: change-me
+      MAX_UPLOAD_BYTES: "2097152"
+    volumes:
+      - trial-data:/data
+    restart: unless-stopped
+
+volumes:
+  trial-data:

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}出错了 · 产量比较复核{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>{{ code }}</h1>
+  <p>{{ message }}</p>
+  <p><a href="{{ url_for('index') }}">返回试验列表</a></p>
+</section>
+{% endblock %}

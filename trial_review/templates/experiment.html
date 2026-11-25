@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ experiment.name }} · 产量比较复核{% endblock %}
+{% block content %}
+<section class="panel">
+  <p class="crumbs"><a href="{{ url_for('index') }}">← 试验列表</a></p>
+  <h1>{{ experiment.name }}</h1>
+  <dl class="facts">
+    <div><dt>封存时间</dt><dd>{{ experiment.sealed_at }}</dd></div>
+    <div><dt>区组</dt><dd>{{ experiment.block_count }}</dd></div>
+    <div><dt>纳入名单</dt><dd>{{ experiment.included_count }} 个区组</dd></div>
+    <div><dt>排除</dt><dd>{{ experiment.excluded_count }} 个区组</dd></div>
+    <div><dt>封存摘要</dt><dd class="mono">{{ experiment.seal_digest }}</dd></div>
+  </dl>
+  <p class="locked">样本重量与纳入名单已锁定，后续提交不会改变它们。</p>
+</section>
+
+<section class="panel">
+  <h2>封存的称重样本</h2>
+  <table class="grid">
+    <thead>
+      <tr><th>区组</th><th>小区</th><th>整克重量</th><th>状态</th></tr>
+    </thead>
+    <tbody>
+      {% for block in blocks %}
+        {% set status = '纳入' if block.complete else '排除整组' %}
+        {% for plot in block.plots %}
+        <tr class="{{ 'row-excluded' if not block.complete else '' }}">
+          <td>{{ block.block if loop.first else '' }}</td>
+          <td class="mono">{{ plot.plot }}</td>
+          <td>{{ '漏称' if plot.weight is none else plot.weight }}</td>
+          <td>{{ status if loop.first else '' }}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if report %}
+<section class="panel">
+  <h2>复核报告</h2>
+  <p class="hint">报告于 {{ report_row.created_at }} 生成，为本站对本次试验的唯一有效报告。</p>
+  <div class="metric-row">
+    <div class="metric">
+      <span class="value mono">{{ report.hits }} / {{ report.total }}</span>
+      <span class="label">命中分配数 / 分配总数（精确计数）</span>
+    </div>
+    <div class="metric">
+      <span class="value mono">{{ report.p_value }}</span>
+      <span class="label">双侧随机化检验 p 值</span>
+    </div>
+    <div class="metric">
+      <span class="value mono">{{ report.mean_difference }}</span>
+      <span class="label">纳入区组平均重量差（新品种 − 对照，克）</span>
+    </div>
+  </div>
+  <p class="hint">
+    每个纳入区组可独立互换新品种与对照，共 {{ report.total }} 种分配。
+    实测各块差之和的绝对值为 {{ report.observed_abs_sum }} 克，平均差为
+    {{ report.mean_difference }} 克（{{ report_row.included_count }} 个纳入区组）。
+    命中定义为互换后平均差绝对值不低于实测绝对值（含相等）；命中数为精确计数，
+    未穷举分配表{% if report_row.total|length > 6 %}（{{ report.total }} 种分配无法逐一提举）{% endif %}。
+  </p>
+
+  <h3>排除区组</h3>
+  {% set excluded = report.blocks | selectattr('included', 'equalto', false) | list %}
+  {% if excluded %}
+  <table class="grid">
+    <thead><tr><th>区组</th><th>原因</th></tr></thead>
+    <tbody>
+      {% for block in excluded %}
+      <tr><td>{{ block.block }}</td><td>{{ block.reason }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">没有排除区组。</p>
+  {% endif %}
+
+  <h3>纳入区组</h3>
+  <table class="grid">
+    <thead>
+      <tr>
+        <th>区组</th><th>新品种小区 / 重量</th><th>对照小区 / 重量</th><th>差（新品种 − 对照）</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for block in report.blocks if block.included %}
+      <tr>
+        <td>{{ block.block }}</td>
+        <td class="mono">{{ block.candidate_plot }} / {{ block.candidate_weight }}</td>
+        <td class="mono">{{ block.control_plot }} / {{ block.control_weight }}</td>
+        <td class="mono">{{ block.difference }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">分配表摘要：<span class="mono">{{ report_row.allocation_sha256 }}</span></p>
+  <p><a class="button secondary" href="{{ url_for('report_csv', experiment_id=experiment.id) }}">下载报告 CSV</a></p>
+</section>
+{% else %}
+<section class="panel">
+  <h2>第二步：核对随机分配并生成报告</h2>
+  <p class="hint">
+    上传随机分配 CSV，列名 <code>plot, variety</code>，可另含 <code>block</code>
+    供交叉核对。每个纳入区组必须恰有一个新品种小区和一个对照小区
+    （对照写作 <code>control</code>、<code>CK</code> 或 <code>对照</code>）。
+    核对、计算或保存失败时封存样本保持不变，可修正后重新提交；
+    成功提交后，本试验的分配与报告即锁定。
+  </p>
+  <form method="post" action="{{ url_for('review', experiment_id=experiment.id) }}" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>
+      随机分配 CSV
+      <input type="file" name="allocation" accept=".csv,text/csv" required>
+    </label>
+    <button type="submit">核对并生成报告</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
